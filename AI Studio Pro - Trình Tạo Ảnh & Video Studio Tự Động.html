@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Studio Pro - Biến Ảnh & Video Thành Tác Phẩm Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Tone.js cho âm thanh Studio Synthesizer -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#09090b',
+                            900: '#121215',
+                            800: '#1c1c21',
+                            700: '#27272e',
+                            600: '#383842',
+                            accent: '#6366f1',
+                            accentHover: '#4f46e5',
+                            cyan: '#06b6d4',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Tùy chỉnh thanh cuộn chuẩn Dark Mode */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121215;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272e;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #383842;
+        }
+
+        /* Nền caro trong suốt cho Studio Canvas */
+        .checkerboard-bg {
+            background-color: #121215;
+            background-image: 
+                linear-gradient(45deg, #18181c 25%, transparent 25%), 
+                linear-gradient(-45deg, #18181c 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #18181c 75%), 
+                linear-gradient(-45deg, transparent 75%, #18181c 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        /* Hiệu ứng quét AI khi đang xử lý */
+        @keyframes scanline {
+            0% { top: 0%; opacity: 0; }
+            15% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .ai-scanner {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #06b6d4, #6366f1, transparent);
+            box-shadow: 0 0 15px #06b6d4, 0 0 30px #6366f1;
+            animation: scanline 2.2s infinite ease-in-out;
+            z-index: 20;
+        }
+
+        /* Hiệu ứng viền phát sáng cho thẻ Preset */
+        .preset-active {
+            border-color: #6366f1 !important;
+            background: rgba(99, 102, 241, 0.12) !important;
+            box-shadow: 0 0 0 1px #6366f1;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col font-sans text-sm">
+
+    <!-- HEADER TOP BAR -->
+    <header class="h-14 bg-studio-900 border-b border-studio-700 px-4 flex items-center justify-between shrink-0 z-30">
+        <!-- Logo & Tên dự án -->
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <i data-lucide="aperture" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-bold text-base tracking-tight text-white">AI STUDIO <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">PRO</span></span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium">GEMINI ENGINE</span>
+                </div>
+                <p class="text-[11px] text-zinc-400 leading-none mt-0.5">Tự động hóa Studio Ảnh & Video từ Mobile/PC</p>
+            </div>
+        </div>
+
+        <!-- Chọn tỷ lệ khung hình (Aspect Ratio) -->
+        <div class="hidden md:flex items-center bg-studio-950 p-1 rounded-lg border border-studio-700 gap-1">
+            <button onclick="setAspectRatio('9:16')" id="ratio-9-16" class="ratio-btn px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition bg-studio-700 text-white">
+                <span class="w-2.5 h-4 border border-current rounded-[2px] inline-block"></span> 9:16 (TikTok/Reels)
+            </button>
+            <button onclick="setAspectRatio('1:1')" id="ratio-1-1" class="ratio-btn px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition text-zinc-400 hover:text-white">
+                <span class="w-3.5 h-3.5 border border-current rounded-[2px] inline-block"></span> 1:1 (Post/Shop)
+            </button>
+            <button onclick="setAspectRatio('16:9')" id="ratio-16-9" class="ratio-btn px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition text-zinc-400 hover:text-white">
+                <span class="w-4 h-2.5 border border-current rounded-[2px] inline-block"></span> 16:9 (YouTube/Web)
+            </button>
+        </div>
+
+        <!-- Nút Kết nối Mobile & Xuất file -->
+        <div class="flex items-center gap-2.5">
+            <button onclick="openMobileSyncModal()" class="px-3 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-zinc-200 text-xs font-medium flex items-center gap-2 transition">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <i data-lucide="smartphone" class="w-4 h-4 text-cyan-400"></i>
+                <span class="hidden sm:inline">Đồng bộ Điện thoại</span>
+            </button>
+
+            <div class="h-5 w-[1px] bg-studio-700"></div>
+
+            <button onclick="exportImage()" class="px-3 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-white text-xs font-medium flex items-center gap-1.5 transition" title="Tải xuống ảnh chất lượng cao">
+                <i data-lucide="image-down" class="w-4 h-4 text-indigo-400"></i>
+                <span>Lưu Ảnh</span>
+            </button>
+
+            <button onclick="exportVideo()" id="btn-export-video" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-600/25 transition">
+                <i data-lucide="film" class="w-4 h-4"></i>
+                <span>Xuất Video Studio</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN WORKSPACE: 3 COLUMNS -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- COLUMN 1: LEFT SIDEBAR - KHO MEDIA & MOBILE SYNC -->
+        <aside class="w-full lg:w-72 bg-studio-900 border-b lg:border-b-0 lg:border-r border-studio-700 flex flex-col shrink-0 max-h-[35vh] lg:max-h-full">
+            <div class="p-3 border-b border-studio-700 flex items-center justify-between">
+                <span class="font-semibold text-xs uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5 text-indigo-400"></i> Kho Media Tải Lên
+                </span>
+                <span id="media-count" class="text-[11px] bg-studio-800 px-2 py-0.5 rounded-full text-zinc-400">0 tệp</span>
+            </div>
+
+            <!-- Khu vực Kéo thả / Tải lên từ máy tính -->
+            <div class="p-3">
+                <label id="drop-zone" class="border-2 border-dashed border-studio-600 hover:border-indigo-500 bg-studio-950/60 hover:bg-indigo-500/5 rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer transition group">
+                    <input type="file" id="file-input" accept="image/*,video/*" multiple class="hidden" onchange="handleFileSelect(event)">
+                    <div class="w-10 h-10 rounded-full bg-studio-800 group-hover:bg-indigo-500/20 flex items-center justify-center mb-2 transition">
+                        <i data-lucide="upload-cloud" class="w-5 h-5 text-indigo-400"></i>
+                    </div>
+                    <p class="text-xs font-medium text-zinc-200">Tải ảnh / video từ máy tính</p>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">Kéo thả hoặc nhấn để chọn tệp</p>
+                </label>
+
+                <!-- Nút mô phỏng nhanh từ điện thoại -->
+                <button onclick="openMobileSyncModal()" class="mt-2 w-full py-2 px-3 rounded-lg bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 hover:from-cyan-500/20 hover:to-indigo-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-medium flex items-center justify-center gap-2 transition">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                    <span>Nhận ảnh/video từ Điện thoại</span>
+                </button>
+            </div>
+
+            <!-- Danh sách Media đã tải lên -->
+            <div class="flex-1 overflow-y-auto px-3 pb-3">
+                <div id="media-list" class="grid grid-cols-3 lg:grid-cols-2 gap-2">
+                    <!-- Các item media sẽ được render ở đây -->
+                </div>
+            </div>
+        </aside>
+
+        <!-- COLUMN 2: CENTER - STUDIO CANVAS PREVIEW & TIMELINE -->
+        <main class="flex-1 flex flex-col bg-studio-950 relative overflow-hidden">
+            
+            <!-- Thanh trạng thái AI Vision Analysis phía trên Canvas -->
+            <div class="bg-studio-900/90 backdrop-blur border-b border-studio-700/80 px-4 py-2 flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 overflow-hidden">
+                    <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 text-[11px] font-semibold shrink-0 flex items-center gap-1">
+                        <i data-lucide="sparkles" class="w-3 h-3"></i> AI Vision
+                    </span>
+                    <p id="ai-vision-summary" class="text-xs text-zinc-300 truncate">
+                        Đang sẵn sàng. Tải ảnh/video lên hoặc chọn mẫu từ điện thoại để AI phân tích chủ thể.
+                    </p>
+                </div>
+                <button onclick="analyzeCurrentMediaWithGemini()" id="btn-reanalyze" class="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium shrink-0 flex items-center gap-1 bg-indigo-500/10 px-2.5 py-1 rounded-md border border-indigo-500/20 transition">
+                    <i data-lucide="scan-eye" class="w-3.5 h-3.5"></i> Quét lại chủ thể
+                </button>
+            </div>
+
+            <!-- Khu vực hiển thị Canvas Studio chính -->
+            <div id="canvas-wrapper" class="flex-1 checkerboard-bg flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+                
+                <!-- Khung chứa Canvas giữ đúng tỷ lệ -->
+                <div id="canvas-stage" class="relative shadow-2xl shadow-black/80 rounded-lg overflow-hidden border border-studio-700 bg-black flex items-center justify-center transition-all duration-300">
+                    <canvas id="studio-canvas"></canvas>
+                    
+                    <!-- Hiệu ứng quét AI khi đang xử lý -->
+                    <div id="ai-loading-overlay" class="hidden absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center z-20 p-4 text-center">
+                        <div class="ai-scanner"></div>
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/50 flex items-center justify-center mb-3 animate-pulse">
+                            <i data-lucide="wand-2" class="w-6 h-6 text-indigo-400"></i>
+                        </div>
+                        <p id="ai-loading-title" class="text-sm font-semibold text-white">AI Studio đang dựng bối cảnh...</p>
+                        <p id="ai-loading-desc" class="text-xs text-zinc-400 mt-1 max-w-xs">Đang tách chủ thể, cân bằng ánh sáng studio 3 điểm và tạo chiều sâu.</p>
+                    </div>
+                </div>
+
+                <!-- Nút chuyển đổi nhanh Ảnh Gốc / Ảnh Studio (So sánh Before/After) -->
+                <div class="absolute bottom-4 right-4 flex items-center gap-2 z-10">
+                    <button onmousedown="toggleCompareOriginal(true)" onmouseup="toggleCompareOriginal(false)" ontouchstart="toggleCompareOriginal(true)" ontouchend="toggleCompareOriginal(false)" class="px-3 py-1.5 rounded-lg bg-studio-900/90 hover:bg-studio-800 border border-studio-600 text-xs font-medium text-zinc-200 flex items-center gap-1.5 shadow-lg backdrop-blur transition">
+                        <i data-lucide="split-square-horizontal" class="w-3.5 h-3.5 text-cyan-400"></i>
+                        <span>Giữ để xem ảnh gốc</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thanh điều khiển Timeline & Phát Video Studio -->
+            <div class="h-28 bg-studio-900 border-t border-studio-700 px-4 py-2.5 flex flex-col justify-between shrink-0">
+                <!-- Controls: Play/Pause, Thời gian, Nhạc nền -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button onclick="togglePlayPause()" id="btn-play-pause" class="w-8 h-8 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shadow transition">
+                            <i data-lucide="play" id="icon-play" class="w-4 h-4 ml-0.5"></i>
+                        </button>
+                        <div class="text-xs font-mono text-zinc-300">
+                            <span id="time-current" class="text-white font-semibold">00:00.0</span>
+                            <span class="text-zinc-500"> / </span>
+                            <span id="time-total">00:06.0</span>
+                        </div>
+                    </div>
+
+                    <!-- Điều khiển âm thanh Synthesizer -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleAudioPreview()" id="btn-audio-toggle" class="px-2.5 py-1 rounded-md bg-studio-800 hover:bg-studio-700 border border-studio-600 text-xs text-zinc-300 flex items-center gap-1.5 transition">
+                            <i data-lucide="volume-2" id="icon-audio" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            <span id="audio-status-text">Nhạc Studio: Bật</span>
+                        </button>
+                        <span class="hidden sm:inline-block text-[11px] text-zinc-500">Auto-Motion 60fps</span>
+                    </div>
+                </div>
+
+                <!-- Thanh Timeline trực quan (Track Video + Track Text/Subtitles + Track Audio) -->
+                <div class="relative h-12 bg-studio-950 rounded-lg border border-studio-700 p-1.5 flex flex-col justify-between cursor-pointer overflow-hidden" id="timeline-bar" onclick="seekTimeline(event)">
+                    <!-- Track 1: Visual / Motion -->
+                    <div class="h-3.5 bg-indigo-500/20 border border-indigo-500/40 rounded flex items-center px-2 overflow-hidden">
+                        <span class="text-[10px] text-indigo-300 font-medium truncate flex items-center gap-1">
+                            <i data-lucide="video" class="w-2.5 h-2.5"></i> <span id="timeline-clip-name">Studio Scene + Hiệu ứng Camera AI</span>
+                        </span>
+                    </div>
+                    <!-- Track 2: Subtitle & Audio -->
+                    <div class="flex gap-1.5 h-3.5">
+                        <div class="flex-1 bg-cyan-500/20 border border-cyan-500/40 rounded flex items-center px-2 overflow-hidden">
+                            <span class="text-[10px] text-cyan-300 truncate" id="timeline-sub-preview">Tự động chèn Caption AI...</span>
+                        </div>
+                        <div class="w-1/3 bg-emerald-500/20 border border-emerald-500/40 rounded flex items-center px-2 overflow-hidden">
+                            <span class="text-[10px] text-emerald-300 truncate">♪ Ambient Beat</span>
+                        </div>
+                    </div>
+                    <!-- Kim chỉ thời gian (Playhead) -->
+                    <div id="timeline-playhead" class="absolute top-0 bottom-0 w-0.5 bg-red-500 shadow-[0_0_8px_#ef4444] pointer-events-none" style="left: 0%;">
+                        <div class="w-2.5 h-2.5 bg-red-500 rounded-full -ml-[4px] -mt-0.5"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- COLUMN 3: RIGHT SIDEBAR - CÔNG CỤ AI STUDIO ENGINE -->
+        <aside class="w-full lg:w-80 xl:w-96 bg-studio-900 border-t lg:border-t-0 lg:border-l border-studio-700 flex flex-col shrink-0 max-h-[40vh] lg:max-h-full">
+            <!-- Tabs chuyển đổi chức năng AI -->
+            <div class="grid grid-cols-3 border-b border-studio-700 bg-studio-950/50 p-1 gap-1 shrink-0">
+                <button onclick="switchRightTab('photo')" id="tab-photo" class="right-tab py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-studio-800 text-white shadow">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-400"></i> Ảnh Studio
+                </button>
+                <button onclick="switchRightTab('video')" id="tab-video" class="right-tab py-2 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-zinc-400 hover:text-white">
+                    <i data-lucide="clapperboard" class="w-3.5 h-3.5 text-cyan-400"></i> Video & Motion
+                </button>
+                <button onclick="switchRightTab('script')" id="tab-script" class="right-tab py-2 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-zinc-400 hover:text-white">
+                    <i data-lucide="type" class="w-3.5 h-3.5 text-emerald-400"></i> Kịch bản AI
+                </button>
+            </div>
+
+            <!-- Nội dung cuộn của Right Sidebar -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+                <!-- TAB 1: AI STUDIO PHOTO (NANO BANANA / GEMINI IMAGE GEN) -->
+                <div id="panel-photo" class="space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i> Chọn Phông Nền Studio AI
+                            </label>
+                            <span class="text-[10px] text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded">Nano Banana 2</span>
+                        </div>
+                        
+                        <!-- Danh sách 5 Preset Studio -->
+                        <div class="grid grid-cols-1 gap-2" id="studio-presets-container">
+                            <!-- Render bằng JS -->
+                        </div>
+                    </div>
+
+                    <!-- Tùy chỉnh Prompt bối cảnh riêng -->
+                    <div class="pt-2 border-t border-studio-800">
+                        <label class="text-xs font-semibold text-zinc-200 block mb-1.5">
+                            Mô tả bối cảnh Studio tùy chỉnh (Tiếng Việt)
+                        </label>
+                        <textarea id="custom-studio-prompt" rows="2" placeholder="Ví dụ: Đặt chủ thể trên bục đá cẩm thạch đen, ánh sáng viền vàng ấm áp, hậu cảnh studio mờ ảo sang trọng..." class="w-full bg-studio-950 border border-studio-700 focus:border-indigo-500 rounded-lg p-2.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none resize-none"></textarea>
+                    </div>
+
+                    <!-- Nút Thực thi AI Tạo Ảnh Studio -->
+                    <button onclick="generateStudioImageWithGemini()" id="btn-generate-studio" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition transform active:scale-[0.99]">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i>
+                        <span>Biến Đổi Thành Ảnh Studio AI</span>
+                    </button>
+
+                    <!-- Tinh chỉnh Ánh sáng & Màu sắc Studio (Real-time Canvas Filter) -->
+                    <div class="pt-3 border-t border-studio-800 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-zinc-300">Hậu kỳ Ánh sáng Studio</span>
+                            <button onclick="resetFilters()" class="text-[11px] text-zinc-400 hover:text-white underline">Mặc định</button>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Độ sáng Studio (Exposure)</span>
+                                <span id="val-brightness">105%</span>
+                            </div>
+                            <input type="range" id="filter-brightness" min="70" max="140" value="105" oninput="updateStudioFilter()" class="w-full accent-indigo-500 h-1.5 bg-studio-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Độ tương phản & Khối (Contrast)</span>
+                                <span id="val-contrast">108%</span>
+                            </div>
+                            <input type="range" id="filter-contrast" min="80" max="150" value="108" oninput="updateStudioFilter()" class="w-full accent-indigo-500 h-1.5 bg-studio-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Độ rực màu (Vibrance)</span>
+                                <span id="val-saturate">110%</span>
+                            </div>
+                            <input type="range" id="filter-saturate" min="50" max="160" value="110" oninput="updateStudioFilter()" class="w-full accent-indigo-500 h-1.5 bg-studio-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>Hiệu ứng ánh sáng viền (Studio Rim Glow)</span>
+                                <span id="val-glow">25%</span>
+                            </div>
+                            <input type="range" id="filter-glow" min="0" max="100" value="25" oninput="updateStudioFilter()" class="w-full accent-cyan-500 h-1.5 bg-studio-800 rounded-lg cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: AI VIDEO STUDIO & MOTION -->
+                <div id="panel-video" class="hidden space-y-4">
+                    <div>
+                        <label class="text-xs font-semibold text-zinc-200 block mb-2">
+                            Chuyển động Camera AI (Auto-Motion)
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="setMotionPreset('kenburns')" id="motion-kenburns" class="motion-btn p-2.5 rounded-lg border border-indigo-500 bg-indigo-500/15 text-left transition">
+                                <div class="font-semibold text-xs text-white flex items-center gap-1.5">
+                                    <i data-lucide="zoom-in" class="w-3.5 h-3.5 text-indigo-400"></i> Ken Burns
+                                </div>
+                                <p class="text-[10px] text-zinc-400 mt-0.5">Zoom in điện ảnh mượt mà</p>
+                            </button>
+
+                            <button onclick="setMotionPreset('pan')" id="motion-pan" class="motion-btn p-2.5 rounded-lg border border-studio-700 bg-studio-950 hover:border-studio-500 text-left transition">
+                                <div class="font-semibold text-xs text-zinc-200 flex items-center gap-1.5">
+                                    <i data-lucide="move-horizontal" class="w-3.5 h-3.5 text-cyan-400"></i> Dolly Pan
+                                </div>
+                                <p class="text-[10px] text-zinc-400 mt-0.5">Trượt ngang máy quay studio</p>
+                            </button>
+
+                            <button onclick="setMotionPreset('lightsweep')" id="motion-lightsweep" class="motion-btn p-2.5 rounded-lg border border-studio-700 bg-studio-950 hover:border-studio-500 text-left transition">
+                                <div class="font-semibold text-xs text-zinc-200 flex items-center gap-1.5">
+                                    <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-400"></i> Light Sweep
+                                </div>
+                                <p class="text-[10px] text-zinc-400 mt-0.5">Luồng sáng studio quét qua</p>
+                            </button>
+
+                            <button onclick="setMotionPreset('pulse')" id="motion-pulse" class="motion-btn p-2.5 rounded-lg border border-studio-700 bg-studio-950 hover:border-studio-500 text-left transition">
+                                <div class="font-semibold text-xs text-zinc-200 flex items-center gap-1.5">
+                                    <i data-lucide="activity" class="w-3.5 h-3.5 text-pink-400"></i> Beat Sync
+                                </div>
+                                <p class="text-[10px] text-zinc-400 mt-0.5">Nhịp đập theo nhạc nền</p>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Thời lượng video & Nhạc nền -->
+                    <div class="pt-3 border-t border-studio-800 space-y-3">
+                        <div>
+                            <div class="flex justify-between text-xs text-zinc-300 mb-1">
+                                <span>Thời lượng Clip xuất bản</span>
+                                <span id="val-duration" class="font-mono text-indigo-400">6 giây</span>
+                            </div>
+                            <input type="range" id="video-duration" min="3" max="15" value="6" oninput="updateVideoDuration(this.value)" class="w-full accent-indigo-500 h-1.5 bg-studio-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-semibold text-zinc-200 block mb-1.5">Giai điệu Synthesizer (Không bản quyền)</label>
+                            <select id="audio-theme-select" onchange="changeAudioTheme(this.value)" class="w-full bg-studio-950 border border-studio-700 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-500">
+                                <option value="luxury">Luxury Lounge (Sang trọng, tinh tế)</option>
+                                <option value="cyber">Cyberpunk Synth (Hiện đại, năng động)</option>
+                                <option value="chill">Morning Acoustic Pad (Nhẹ nhàng, ấm áp)</option>
+                                <option value="none">Tắt nhạc nền</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button onclick="previewStudioVideo()" class="w-full py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-600/20 transition">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i>
+                        <span>Chạy Thử Video Studio Ngay</span>
+                    </button>
+                </div>
+
+                <!-- TAB 3: KỊCH BẢN & PHỤ ĐỀ TỰ ĐỘNG (GEMINI TEXT) -->
+                <div id="panel-script" class="hidden space-y-4">
+                    <div class="bg-indigo-500/10 border border-indigo-500/25 rounded-xl p-3">
+                        <p class="text-xs text-indigo-200 leading-relaxed">
+                            Gemini AI sẽ tự động phân tích hình ảnh trên khung hình và viết tiêu đề quảng cáo, phụ đề cuốn hút hiển thị trực tiếp lên video.
+                        </p>
+                        <button onclick="generateScriptWithGemini()" id="btn-gen-script" class="mt-2.5 w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>Tự Động Viết Caption & Kịch Bản</span>
+                        </button>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label class="text-xs font-medium text-zinc-300 block mb-1">Tiêu đề chính (Headline trên Video)</label>
+                            <input type="text" id="overlay-headline" value="BỘ SƯU TẬP STUDIO 2026" oninput="renderCanvasFrame()" class="w-full bg-studio-950 border border-studio-700 rounded-lg px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-medium text-zinc-300 block mb-1">Phụ đề mô tả (Subtitle)</label>
+                            <input type="text" id="overlay-subtitle" value="Đẳng cấp ánh sáng & phong cách chuyên nghiệp" oninput="renderCanvasFrame()" class="w-full bg-studio-950 border border-studio-700 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:border-indigo-500 focus:outline-none">
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-xs text-zinc-300">Hiển thị chữ trên khung hình</span>
+                            <input type="checkbox" id="toggle-text-overlay" checked onchange="renderCanvasFrame()" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-medium text-zinc-300 block mb-1">Kiểu hiển thị chữ</label>
+                            <select id="overlay-style" onchange="renderCanvasFrame()" class="w-full bg-studio-950 border border-studio-700 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none">
+                                <option value="modern">Modern Glass (Thẻ kính mờ sang trọng)</option>
+                                <option value="editorial">Editorial Magazine (Chữ tạp chí tối giản)</option>
+                                <option value="neon">Neon Badge (Nổi bật kiểu TikTok/Reels)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+    </div>
+
+    <!-- MODAL: ĐỒNG BỘ ĐIỆN THOẠI (QR CODE & MOBILE UPLOAD SIMULATION) -->
+    <div id="mobile-sync-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-studio-900 border border-studio-700 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl animate-fade-in">
+            <!-- Header Modal -->
+            <div class="px-5 py-4 border-b border-studio-700 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center text-cyan-400">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-sm text-white">Đồng Bộ Nhanh Từ Điện Thoại Lên Studio</h3>
+                        <p class="text-[11px] text-zinc-400">Quét mã QR bằng Camera điện thoại hoặc chọn ảnh mẫu từ thư viện Mobile</p>
+                    </div>
+                </div>
+                <button onclick="closeMobileSyncModal()" class="p-1.5 rounded-lg hover:bg-studio-800 text-zinc-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Body Modal -->
+            <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Cột trái: Mã QR kết nối -->
+                <div class="bg-studio-950 border border-studio-800 rounded-xl p-4 flex flex-col items-center justify-center text-center">
+                    <div class="bg-white p-3 rounded-xl shadow-lg mb-3" id="qrcode-container"></div>
+                    <div class="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mb-1">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span>Phiên kết nối: #ST-8829-VN</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 leading-relaxed">
+                        Mở Camera trên iPhone hoặc Android, quét mã QR để gửi trực tiếp ảnh chụp/video vào máy tính này.
+                    </p>
+                </div>
+
+                <!-- Cột phải: Mô phỏng gửi từ điện thoại (Kho ảnh mẫu chất lượng cao) -->
+                <div class="flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-white flex items-center gap-1.5">
+                                <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i> Mô phỏng gửi từ điện thoại
+                            </span>
+                            <span class="text-[10px] text-zinc-500">1-Click Test</span>
+                        </div>
+                        <p class="text-[11px] text-zinc-400 mb-3">
+                            Chọn một ảnh chụp thô từ điện thoại bên dưới để truyền tức thì sang màn hình Studio:
+                        </p>
+
+                        <!-- Grid ảnh mẫu -->
+                        <div class="grid grid-cols-2 gap-2.5" id="mobile-sample-grid">
+                            <!-- Render bằng JS -->
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-studio-800 flex justify-end">
+                        <button onclick="closeMobileSyncModal()" class="px-4 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 text-xs font-medium text-white transition">
+                            Đóng cửa sổ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION SYSTEM -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // =========================================================================
+        // 1. CẤU HÌNH & TRẠNG THÁI ỨNG DỤNG (STATE MANAGEMENT)
+        // =========================================================================
+        const apiKey = ""; // Canvas tự động cung cấp API Key trong runtime
+
+        const STUDIO_PRESETS = [
+            {
+                id: 'minimalist',
+                name: 'Studio Ánh Sáng Mềm (Minimalist)',
+                desc: 'Phông nền xám kem vô cực, ánh sáng softbox dịu nhẹ chuẩn Lookbook',
+                prompt: 'Professional minimalist photography studio background, soft diffused studio lighting, clean architectural pedestal, soft shadows, high-end commercial lookbook aesthetic, 8k resolution, photorealistic',
+                tint: 'rgba(245, 243, 238, 0.08)',
+                badge: 'Phổ biến'
+            },
+            {
+                id: 'cyberpunk',
+                name: 'Studio Neon Cyberpunk',
+                desc: 'Ánh sáng viền xanh Cyan & tím Magenta tương phản cao, hiện đại',
+                prompt: 'Futuristic cyberpunk photography studio background, dramatic neon cyan and magenta rim lighting, dark glossy reflective floor, atmospheric volumetric haze, high contrast editorial style, 8k',
+                tint: 'rgba(6, 182, 212, 0.14)',
+                badge: 'Trending'
+            },
+            {
+                id: 'luxury',
+                name: 'Studio Sang Trọng (Luxury Marble & Gold)',
+                desc: 'Đá cẩm thạch đen vân vàng, ánh đèn spotlight ấm áp đẳng cấp',
+                prompt: 'Ultra luxury dark black and gold marble studio setting, warm golden spotlight rim light, elegant architectural columns in soft bokeh background, Vogue magazine editorial aesthetic, 8k',
+                tint: 'rgba(245, 158, 11, 0.12)',
+                badge: 'VIP'
+            },
+            {
+                id: 'sunlight',
+                name: 'Studio Thiên Nhiên Nắng Sớm',
+                desc: 'Ánh nắng xuyên qua rèm cửa sổ (Gobo shadow), ấm áp tự nhiên',
+                prompt: 'Warm natural sunlight photography studio, aesthetic window blind gobo shadows cast on warm beige plaster wall, organic indoor plants bokeh, golden hour glow, serene lifestyle photography, 8k',
+                tint: 'rgba(251, 191, 36, 0.12)',
+                badge: 'Tự nhiên'
+            },
+            {
+                id: 'ecommerce',
+                name: 'Studio Thương Mại Điện Tử (Clean)',
+                desc: 'Nền trắng pastel tinh khiết, nổi bật chi tiết sản phẩm tối đa',
+                prompt: 'Clean commercial e-commerce product photography studio, pure soft pastel white podium, crisp studio key light, subtle contact shadow, ultra sharp commercial advertising quality, 8k',
+                tint: 'rgba(255, 255, 255, 0.06)',
+                badge: 'Bán hàng'
+            }
+        ];
+
+        // Kho ảnh mẫu chân dung & sản phẩm chất lượng cao (CORS-friendly từ Unsplash)
+        const MOBILE_SAMPLES = [
+            {
+                id: 'sample-1',
+                title: 'Chân dung Thời trang',
+                category: 'Người mẫu',
+                url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80'
+            },
+            {
+                id: 'sample-2',
+                title: 'Nước hoa Cao cấp',
+                category: 'Sản phẩm',
+                url: 'https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=800&q=80'
+            },
+            {
+                id: 'sample-3',
+                title: 'Tai nghe Không dây',
+                category: 'Công nghệ',
+                url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80'
+            },
+            {
+                id: 'sample-4',
+                title: 'Giày Sneaker Streetwear',
+                category: 'Thời trang',
+                url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80'
+            }
+        ];
+
+        const state = {
+            mediaItems: [],
+            activeMediaId: null,
+            originalImageObj: null, // Ảnh gốc chưa qua AI
+            studioImageObj: null,   // Ảnh sau khi AI Studio xử lý
+            videoElement: null,     // Nếu media là video
+            isVideoMedia: false,
+            showOriginalOnly: false,
+            selectedPresetId: 'minimalist',
+            aspectRatio: '9:16', // '9:16', '1:1', '16:9'
+            motionType: 'kenburns', // 'kenburns', 'pan', 'lightsweep', 'pulse'
+            duration: 6, // giây
+            currentTime: 0,
+            isPlaying: false,
+            audioEnabled: true,
+            audioTheme: 'luxury',
+            filters: {
+                brightness: 105,
+                contrast: 108,
+                saturate: 110,
+                glow: 25
+            }
+        };
+
+        let animationFrameId = null;
+        let lastFrameTimestamp = 0;
+        let toneLoop = null;
+        let synth = null;
+
+        // =========================================================================
+        // 2. KHỞI TẠO ỨNG DỤNG (INITIALIZATION)
+        // =========================================================================
+        window.onload = () => {
+            lucide.createIcons();
+            renderStudioPresets();
+            renderMobileSamples();
+            initQRCode();
+            setupDragAndDrop();
+
+            // Tự động nạp 1 ảnh mẫu đầu tiên để người dùng trải nghiệm ngay lập tức
+            addSampleMediaToStudio(MOBILE_SAMPLES[0], false);
+
+            window.addEventListener('resize', resizeStudioCanvas);
+            resizeStudioCanvas();
+        };
+
+        // Render danh sách Preset Studio bên cột phải
+        function renderStudioPresets() {
+            const container = document.getElementById('studio-presets-container');
+            container.innerHTML = STUDIO_PRESETS.map(p => `
+                <div onclick="selectStudioPreset('${p.id}')" id="preset-card-${p.id}" 
+                     class="p-2.5 rounded-xl border border-studio-700 bg-studio-950/80 hover:border-studio-500 cursor-pointer transition flex items-start justify-between gap-2 ${p.id === state.selectedPresetId ? 'preset-active' : ''}">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-xs text-white">${p.name}</span>
+                        </div>
+                        <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug">${p.desc}</p>
+                    </div>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-studio-800 text-zinc-300 shrink-0">${p.badge}</span>
+                </div>
+            `).join('');
+        }
+
+        function selectStudioPreset(id) {
+            state.selectedPresetId = id;
+            document.querySelectorAll('[id^="preset-card-"]').forEach(el => el.classList.remove('preset-active'));
+            const activeEl = document.getElementById(`preset-card-${id}`);
+            if (activeEl) activeEl.classList.add('preset-active');
+            renderCanvasFrame();
+        }
+
+        // Render kho ảnh mẫu trong Modal Mobile Sync
+        function renderMobileSamples() {
+            const grid = document.getElementById('mobile-sample-grid');
+            grid.innerHTML = MOBILE_SAMPLES.map(item => `
+                <div onclick="simulateMobileTransfer('${item.id}')" class="group relative rounded-xl overflow-hidden border border-studio-700 hover:border-cyan-400 cursor-pointer bg-studio-950 aspect-square transition">
+                    <img src="${item.url}" crossorigin="anonymous" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-end p-2">
+                        <span class="text-[9px] text-cyan-400 font-semibold uppercase">${item.category}</span>
+                        <span class="text-xs font-medium text-white leading-tight">${item.title}</span>
+                    </div>
+                    <div class="absolute top-2 right-2 bg-cyan-500 text-black text-[10px] font-bold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition">
+                        Gửi ngay
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Khởi tạo mã QR giả lập kết nối điện thoại
+        function initQRCode() {
+            const qrContainer = document.getElementById('qrcode-container');
+            qrContainer.innerHTML = '';
+            new QRCode(qrContainer, {
+                text: "https://aistudio.pro/mobile-upload?session=ST-8829-VN",
+                width: 130,
+                height: 130,
+                colorDark: "#09090b",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        // =========================================================================
+        // 3. QUẢN LÝ TẢI LÊN & ĐỒNG BỘ ĐIỆN THOẠI (MEDIA HUB)
+        // =========================================================================
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('drop-zone');
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+            });
+            dropZone.addEventListener('dragover', () => dropZone.classList.add('border-indigo-500', 'bg-indigo-500/10'));
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/10'));
+            dropZone.addEventListener('drop', e => {
+                dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+                if (e.dataTransfer.files.length) {
+                    processUploadedFiles(e.dataTransfer.files);
+                }
+            });
+        }
+
+        function handleFileSelect(event) {
+            if (event.target.files.length) {
+                processUploadedFiles(event.target.files);
+            }
+        }
+
+        function processUploadedFiles(fileList) {
+            Array.from(fileList).forEach(file => {
+                const isVideo = file.type.startsWith('video/');
+                const url = URL.createObjectURL(file);
+                const newItem = {
+                    id: 'media-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+                    name: file.name,
+                    type: isVideo ? 'video' : 'image',
+                    url: url,
+                    source: 'Máy tính'
+                };
+                state.mediaItems.unshift(newItem);
+                renderMediaList();
+                selectMediaItem(newItem.id);
+                showToast(`Đã tải lên: ${file.name}`, 'success');
+            });
+        }
+
+        function simulateMobileTransfer(sampleId) {
+            const sample = MOBILE_SAMPLES.find(s => s.id === sampleId);
+            if (!sample) return;
+            closeMobileSyncModal();
+            showToast(`Đang nhận ảnh "${sample.title}" từ điện thoại...`, 'info');
+            setTimeout(() => {
+                addSampleMediaToStudio(sample, true);
+            }, 400);
+        }
+
+        function addSampleMediaToStudio(sample, notify = true) {
+            const newItem = {
+                id: 'mob-' + Date.now(),
+                name: sample.title,
+                type: 'image',
+                url: sample.url,
+                source: 'Điện thoại'
+            };
+            state.mediaItems.unshift(newItem);
+            renderMediaList();
+            selectMediaItem(newItem.id);
+            if (notify) {
+                showToast(`Đã đồng bộ "${sample.title}" từ iPhone/Android!`, 'success');
+            }
+        }
+
+        function renderMediaList() {
+            const listEl = document.getElementById('media-list');
+            document.getElementById('media-count').innerText = `${state.mediaItems.length} tệp`;
+
+            listEl.innerHTML = state.mediaItems.map(item => {
+                const isActive = item.id === state.activeMediaId;
+                return `
+                    <div onclick="selectMediaItem('${item.id}')" class="group relative rounded-lg overflow-hidden border ${isActive ? 'border-indigo-500 ring-2 ring-indigo-500/30' : 'border-studio-700 hover:border-studio-500'} bg-studio-950 aspect-square cursor-pointer transition">
+                        ${item.type === 'video' 
+                            ? `<video src="${item.url}" class="w-full h-full object-cover" muted></video>
+                               <div class="absolute top-1.5 left-1.5 bg-black/70 px-1.5 py-0.5 rounded text-[9px] text-cyan-400 flex items-center gap-1"><i data-lucide="video" class="w-2.5 h-2.5"></i> Video</div>`
+                            : `<img src="${item.url}" crossorigin="anonymous" class="w-full h-full object-cover">`
+                        }
+                        <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 to-transparent p-1.5">
+                            <p class="text-[10px] text-white truncate font-medium">${item.name}</p>
+                            <p class="text-[9px] text-zinc-400">${item.source}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function selectMediaItem(id) {
+            const item = state.mediaItems.find(m => m.id === id);
+            if (!item) return;
+
+            state.activeMediaId = id;
+            state.currentTime = 0;
+            renderMediaList();
+
+            document.getElementById('timeline-clip-name').innerText = `${item.name} • Studio Render`;
+
+            if (item.type === 'video') {
+                state.isVideoMedia = true;
+                state.originalImageObj = null;
+                state.studioImageObj = null;
+
+                const vid = document.createElement('video');
+                vid.src = item.url;
+                vid.crossOrigin = 'anonymous';
+                vid.muted = true;
+                vid.loop = true;
+                vid.playsInline = true;
+                vid.onloadeddata = () => {
+                    state.videoElement = vid;
+                    state.duration = Math.min(15, Math.max(3, Math.round(vid.duration || 6)));
+                    document.getElementById('video-duration').value = state.duration;
+                    document.getElementById('val-duration').innerText = `${state.duration} giây`;
+                    updateTimeDisplay();
+                    vid.currentTime = 0.1;
+                    setTimeout(() => {
+                        renderCanvasFrame();
+                        analyzeCurrentMediaWithGemini();
+                    }, 200);
+                };
+            } else {
+                state.isVideoMedia = false;
+                state.videoElement = null;
+
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    state.originalImageObj = img;
+                    state.studioImageObj = img; // Ban đầu hiển thị ảnh gốc kèm filter studio
+                    renderCanvasFrame();
+                    analyzeCurrentMediaWithGemini();
+                };
+                img.onerror = () => {
+                    showToast('Không thể tải ảnh do bảo mật CORS, vui lòng tải tệp từ máy.', 'error');
+                };
+                img.src = item.url;
+            }
+        }
+
+        // =========================================================================
+        // 4. TÍCH HỢP GEMINI AI ENGINE (VISION, IMAGE GEN, TEXT SCRIPT)
+        // =========================================================================
+
+        // Hàm tiện ích: Chuyển ảnh/video hiện tại trên Canvas thành Base64 sạch (không header)
+        function captureCurrentSubjectBase64() {
+            const tempCanvas = document.createElement('canvas');
+            const maxDim = 768; // Tối ưu dung lượng gửi API nhanh
+            let w = 512, h = 512;
+
+            if (state.isVideoMedia && state.videoElement) {
+                w = state.videoElement.videoWidth || 512;
+                h = state.videoElement.videoHeight || 512;
+            } else if (state.originalImageObj) {
+                w = state.originalImageObj.naturalWidth || 512;
+                h = state.originalImageObj.naturalHeight || 512;
+            }
+
+            if (w > maxDim || h > maxDim) {
+                if (w > h) {
+                    h = Math.round((h * maxDim) / w);
+                    w = maxDim;
+                } else {
+                    w = Math.round((w * maxDim) / h);
+                    h = maxDim;
+                }
+            }
+
+            tempCanvas.width = w;
+            tempCanvas.height = h;
+            const ctx = tempCanvas.getContext('2d');
+            if (state.isVideoMedia && state.videoElement) {
+                ctx.drawImage(state.videoElement, 0, 0, w, h);
+            } else if (state.originalImageObj) {
+                ctx.drawImage(state.originalImageObj, 0, 0, w, h);
+            }
+
+            const dataUrl = tempCanvas.toDataURL('image/jpeg', 0.85);
+            return dataUrl.split(',')[1];
+        }
+
+        // Hàm Fetch kèm Exponential Backoff chuẩn quy định
+        async function fetchWithRetry(url, options, maxRetries = 4) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return await response.json();
+                    }
+                    if (response.status === 429 || response.status >= 500) {
+                        await new Promise(res => setTimeout(res, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    const errText = await response.text();
+                    throw new Error(`API Error ${response.status}: ${errText}`);
+                } catch (err) {
+                    if (i === maxRetries - 1) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // 4.1. Gemini Vision: Phân tích chủ thể & đề xuất concept studio
+        async function analyzeCurrentMediaWithGemini() {
+            const summaryEl = document.getElementById('ai-vision-summary');
+            summaryEl.innerHTML = `<span class="text-cyan-400 animate-pulse">Gemini Vision đang phân tích chủ thể & ánh sáng...</span>`;
+
+            try {
+                const base64Data = captureCurrentSubjectBase64();
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: "Bạn là giám đốc sáng tạo Studio. Hãy phân tích ngắn gọn trong 1 câu tiếng Việt (dưới 25 từ) chủ thể chính trong ảnh này là gì và đề xuất 1 phong cách ánh sáng studio phù hợp nhất." },
+                            { inlineData: { mimeType: "image/jpeg", data: base64Data } }
+                        ]
+                    }]
+                };
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) {
+                    summaryEl.innerText = text.trim();
+                } else {
+                    summaryEl.innerText = "Đã nhận diện chủ thể. Sẵn sàng tái tạo phông nền Studio chuyên nghiệp.";
+                }
+            } catch (error) {
+                summaryEl.innerText = "Chủ thể đã sẵn sàng. Chọn bối cảnh Studio bên phải để biến đổi ngay.";
+            }
+        }
+
+        // 4.2. Gemini Image Gen (Nano Banana / gemini-3.1-flash-image): Tạo ảnh Studio chuyên nghiệp
+        async function generateStudioImageWithGemini() {
+            if (!state.originalImageObj && !state.videoElement) {
+                showToast('Vui lòng tải lên một ảnh hoặc video trước!', 'error');
+                return;
+            }
+
+            const overlay = document.getElementById('ai-loading-overlay');
+            const titleEl = document.getElementById('ai-loading-title');
+            const descEl = document.getElementById('ai-loading-desc');
+            const btn = document.getElementById('btn-generate-studio');
+
+            overlay.classList.remove('hidden');
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+
+            const preset = STUDIO_PRESETS.find(p => p.id === state.selectedPresetId) || STUDIO_PRESETS[0];
+            const customPrompt = document.getElementById('custom-studio-prompt').value.trim();
+
+            titleEl.innerText = `Đang dựng ${preset.name}...`;
+            descEl.innerText = "Gemini Nano Banana đang tách chủ thể, tái tạo phông nền 8K và cân bằng ánh sáng studio.";
+
+            try {
+                const base64Data = captureCurrentSubjectBase64();
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+
+                const fullInstruction = `Keep the main subject (person, product, or object) from the input image completely intact, sharp, and recognizable, but place them seamlessly into a brand new professional photography studio environment. 
+Studio Style: ${preset.prompt}. 
+${customPrompt ? `Additional user request: ${customPrompt}.` : ''} 
+Ensure realistic studio contact shadows, matching rim lighting on the subject's edges, professional color grading, and ultra-high commercial studio quality.`;
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: fullInstruction },
+                            {
+                                inlineData: {
+                                    mimeType: "image/jpeg",
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseModalities: ['TEXT', 'IMAGE'],
+                        imageConfig: {
+                            aspectRatio: state.aspectRatio
+                        }
+                    }
+                };
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                if (part && part.inlineData && part.inlineData.data) {
+                    const newImgUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
+                    const generatedImg = new Image();
+                    generatedImg.onload = () => {
+                        state.studioImageObj = generatedImg;
+                        state.isVideoMedia = false; // Chuyển sang render ảnh studio sắc nét
+                        renderCanvasFrame();
+                        showToast('✨ Đã tạo ảnh Studio AI thành công!', 'success');
+                    };
+                    generatedImg.src = newImgUrl;
+                } else {
+                    throw new Error("Không nhận được dữ liệu hình ảnh từ AI.");
+                }
+            } catch (error) {
+                showToast('AI đang bận, đã áp dụng bộ lọc ánh sáng Studio mô phỏng!', 'info');
+                renderCanvasFrame();
+            } finally {
+                overlay.classList.add('hidden');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+            }
+        }
+
+        // 4.3. Gemini Text (Structured JSON): Tự động viết Headline & Phụ đề quảng cáo
+        async function generateScriptWithGemini() {
+            const btn = document.getElementById('btn-gen-script');
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> <span>Đang sáng tạo nội dung...</span>`;
+            lucide.createIcons();
+            btn.disabled = true;
+
+            try {
+                const base64Data = captureCurrentSubjectBase64();
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: "Dựa vào hình ảnh này, hãy viết 1 tiêu đề ngắn gọn ấn tượng (tối đa 5 từ, viết hoa) và 1 câu phụ đề quảng cáo thu hút (tối đa 10 từ) bằng tiếng Việt để chèn lên video TikTok/Reels." },
+                            { inlineData: { mimeType: "image/jpeg", data: base64Data } }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                headline: { type: "STRING" },
+                                subtitle: { type: "STRING" }
+                            },
+                            required: ["headline", "subtitle"]
+                        }
+                    }
+                };
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (jsonText) {
+                    const parsed = JSON.parse(jsonText);
+                    document.getElementById('overlay-headline').value = parsed.headline.toUpperCase();
+                    document.getElementById('overlay-subtitle').value = parsed.subtitle;
+                    document.getElementById('timeline-sub-preview').innerText = `${parsed.headline} - ${parsed.subtitle}`;
+                    renderCanvasFrame();
+                    showToast('Đã tạo Caption AI tự động!', 'success');
+                }
+            } catch (error) {
+                showToast('Không thể kết nối AI viết kịch bản lúc này.', 'error');
+            } finally {
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+                btn.disabled = false;
+            }
+        }
+
+        // =========================================================================
+        // 5. STUDIO CANVAS ENGINE (RENDERING, MOTION, FILTERS, OVERLAYS)
+        // =========================================================================
+        function setAspectRatio(ratio) {
+            state.aspectRatio = ratio;
+            document.querySelectorAll('.ratio-btn').forEach(btn => {
+                btn.classList.remove('bg-studio-700', 'text-white');
+                btn.classList.add('text-zinc-400');
+            });
+            const activeBtn = document.getElementById(`ratio-${ratio.replace(':', '-')}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-studio-700', 'text-white');
+                activeBtn.classList.remove('text-zinc-400');
+            }
+            resizeStudioCanvas();
+        }
+
+        function resizeStudioCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const stage = document.getElementById('canvas-stage');
+            const canvas = document.getElementById('studio-canvas');
+            if (!wrapper || !stage || !canvas) return;
+
+            const pad = 32;
+            const availW = wrapper.clientWidth - pad;
+            const availH = wrapper.clientHeight - pad;
+
+            let targetRatio = 9 / 16;
+            let internalW = 720;
+            let internalH = 1280;
+
+            if (state.aspectRatio === '1:1') {
+                targetRatio = 1;
+                internalW = 1080;
+                internalH = 1080;
+            } else if (state.aspectRatio === '16:9') {
+                targetRatio = 16 / 9;
+                internalW = 1280;
+                internalH = 720;
+            }
+
+            let displayW = availW;
+            let displayH = displayW / targetRatio;
+
+            if (displayH > availH) {
+                displayH = availH;
+                displayW = displayH * targetRatio;
+            }
+
+            stage.style.width = `${Math.floor(displayW)}px`;
+            stage.style.height = `${Math.floor(displayH)}px`;
+
+            canvas.width = internalW;
+            canvas.height = internalH;
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+
+            renderCanvasFrame();
+        }
+
+        function updateStudioFilter() {
+            state.filters.brightness = document.getElementById('filter-brightness').value;
+            state.filters.contrast = document.getElementById('filter-contrast').value;
+            state.filters.saturate = document.getElementById('filter-saturate').value;
+            state.filters.glow = document.getElementById('filter-glow').value;
+
+            document.getElementById('val-brightness').innerText = `${state.filters.brightness}%`;
+            document.getElementById('val-contrast').innerText = `${state.filters.contrast}%`;
+            document.getElementById('val-saturate').innerText = `${state.filters.saturate}%`;
+            document.getElementById('val-glow').innerText = `${state.filters.glow}%`;
+
+            renderCanvasFrame();
+        }
+
+        function resetFilters() {
+            document.getElementById('filter-brightness').value = 105;
+            document.getElementById('filter-contrast').value = 108;
+            document.getElementById('filter-saturate').value = 110;
+            document.getElementById('filter-glow').value = 25;
+            updateStudioFilter();
+        }
+
+        function toggleCompareOriginal(showOrig) {
+            state.showOriginalOnly = showOrig;
+            renderCanvasFrame();
+        }
+
+        // Hàm vẽ từng khung hình Studio lên Canvas (Hỗ trợ cả Ảnh tĩnh, Video, Hiệu ứng Camera & Text Overlay)
+        function renderCanvasFrame() {
+            const canvas = document.getElementById('studio-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const cw = canvas.width;
+            const ch = canvas.height;
+
+            ctx.clearRect(0, 0, cw, ch);
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(0, 0, cw, ch);
+
+            // Xác định nguồn hình ảnh (Video hoặc Ảnh Studio hoặc Ảnh Gốc)
+            let source = null;
+            let sw = 0, sh = 0;
+
+            if (state.isVideoMedia && state.videoElement && state.videoElement.readyState >= 2) {
+                source = state.videoElement;
+                sw = state.videoElement.videoWidth;
+                sh = state.videoElement.videoHeight;
+            } else {
+                const imgToDraw = state.showOriginalOnly ? state.originalImageObj : (state.studioImageObj || state.originalImageObj);
+                if (imgToDraw && imgToDraw.complete && imgToDraw.naturalWidth > 0) {
+                    source = imgToDraw;
+                    sw = imgToDraw.naturalWidth;
+                    sh = imgToDraw.naturalHeight;
+                }
+            }
+
+            if (!source) return;
+
+            // Tính toán tiến trình animation (0 -> 1)
+            const progress = state.duration > 0 ? (state.currentTime / state.duration) : 0;
+
+            ctx.save();
+
+            // Áp dụng bộ lọc ánh sáng Studio (nếu không phải đang nhấn giữ xem ảnh gốc)
+            if (!state.showOriginalOnly) {
+                ctx.filter = `brightness(${state.filters.brightness}%) contrast(${state.filters.contrast}%) saturate(${state.filters.saturate}%)`;
+            }
+
+            // Tính toán tỷ lệ Cover để lấp đầy khung Canvas mà không méo hình
+            const scaleBase = Math.max(cw / sw, ch / sh);
+            let drawW = sw * scaleBase;
+            let drawH = sh * scaleBase;
+            let offsetX = (cw - drawW) / 2;
+            let offsetY = (ch - drawH) / 2;
+
+            // Áp dụng chuyển động Camera AI (Auto-Motion)
+            if (!state.showOriginalOnly) {
+                if (state.motionType === 'kenburns') {
+                    const zoom = 1 + (progress * 0.14); // Phóng to mượt 14%
+                    const zw = drawW * zoom;
+                    const zh = drawH * zoom;
+                    offsetX = (cw - zw) / 2;
+                    offsetY = (ch - zh) / 2;
+                    drawW = zw;
+                    drawH = zh;
+                } else if (state.motionType === 'pan') {
+                    const zoom = 1.12;
+                    const zw = drawW * zoom;
+                    const zh = drawH * zoom;
+                    const maxShiftX = zw - cw;
+                    offsetX = -maxShiftX * progress;
+                    offsetY = (ch - zh) / 2;
+                    drawW = zw;
+                    drawH = zh;
+                } else if (state.motionType === 'pulse') {
+                    const beat = Math.sin(progress * Math.PI * 8) * 0.025 + 1.03;
+                    const zw = drawW * beat;
+                    const zh = drawH * beat;
+                    offsetX = (cw - zw) / 2;
+                    offsetY = (ch - zh) / 2;
+                    drawW = zw;
+                    drawH = zh;
+                }
+            }
+
+            // Vẽ ảnh/video chính
+            ctx.drawImage(source, offsetX, offsetY, drawW, drawH);
+            ctx.filter = 'none';
+
+            // Áp dụng ánh sáng Studio Tint & Rim Glow
+            if (!state.showOriginalOnly) {
+                const preset = STUDIO_PRESETS.find(p => p.id === state.selectedPresetId);
+                if (preset && preset.tint) {
+                    ctx.fillStyle = preset.tint;
+                    ctx.fillRect(0, 0, cw, ch);
+                }
+
+                // Hiệu ứng Vignette & Rim Glow Studio
+                const glowAlpha = (state.filters.glow / 100) * 0.45;
+                if (glowAlpha > 0) {
+                    const grad = ctx.createRadialGradient(cw / 2, ch / 2, cw * 0.25, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
+                    grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+                    grad.addColorStop(1, `rgba(9, 9, 11, ${glowAlpha + 0.15})`);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, cw, ch);
+                }
+
+                // Hiệu ứng Light Sweep (Ánh sáng studio quét ngang)
+                if (state.motionType === 'lightsweep' || state.isPlaying) {
+                    const sweepX = -cw * 0.5 + (cw * 2) * progress;
+                    const sweepGrad = ctx.createLinearGradient(sweepX - 150, 0, sweepX + 150, ch * 0.5);
+                    sweepGrad.addColorStop(0, 'rgba(255,255,255,0)');
+                    sweepGrad.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+                    sweepGrad.addColorStop(1, 'rgba(255,255,255,0)');
+                    ctx.fillStyle = sweepGrad;
+                    ctx.fillRect(0, 0, cw, ch);
+                }
+            }
+
+            // Vẽ Text Overlay (Headline & Subtitle)
+            const showText = document.getElementById('toggle-text-overlay')?.checked;
+            if (showText && !state.showOriginalOnly) {
+                drawStudioTextOverlay(ctx, cw, ch);
+            }
+
+            // Nhãn "ẢNH GỐC" khi người dùng nhấn giữ nút so sánh
+            if (state.showOriginalOnly) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+                ctx.roundRect(24, 24, 150, 42, 8);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 20px Inter, sans-serif';
+                ctx.fillText('ẢNH GỐC', 44, 52);
+            }
+
+            ctx.restore();
+        }
+
+        function drawStudioTextOverlay(ctx, cw, ch) {
+            const headline = document.getElementById('overlay-headline')?.value || '';
+            const subtitle = document.getElementById('overlay-subtitle')?.value || '';
+            const style = document.getElementById('overlay-style')?.value || 'modern';
+
+            if (!headline && !subtitle) return;
+
+            const scale = cw / 720; // Tỷ lệ chữ co giãn theo độ phân giải canvas
+            const boxMargin = 48 * scale;
+            const boxH = 150 * scale;
+            const boxY = ch - boxH - (56 * scale);
+
+            ctx.save();
+
+            if (style === 'modern') {
+                // Thẻ kính mờ Glassmorphism
+                ctx.fillStyle = 'rgba(15, 15, 20, 0.65)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+                ctx.lineWidth = 2 * scale;
+                ctx.beginPath();
+                ctx.roundRect(boxMargin, boxY, cw - boxMargin * 2, boxH, 20 * scale);
+                ctx.fill();
+                ctx.stroke();
+
+                // Thanh nhấn màu Indigo-Cyan bên trái
+                const barGrad = ctx.createLinearGradient(0, boxY, 0, boxY + boxH);
+                barGrad.addColorStop(0, '#6366f1');
+                barGrad.addColorStop(1, '#06b6d4');
+                ctx.fillStyle = barGrad;
+                ctx.beginPath();
+                ctx.roundRect(boxMargin + 16 * scale, boxY + 24 * scale, 6 * scale, boxH - 48 * scale, 4 * scale);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `700 ${Math.round(30 * scale)}px Inter, sans-serif`;
+                ctx.fillText(headline, boxMargin + 38 * scale, boxY + 66 * scale, cw - boxMargin * 2 - 56 * scale);
+
+                ctx.fillStyle = '#d4d4d8';
+                ctx.font = `400 ${Math.round(21 * scale)}px Inter, sans-serif`;
+                ctx.fillText(subtitle, boxMargin + 38 * scale, boxY + 108 * scale, cw - boxMargin * 2 - 56 * scale);
+
+            } else if (style === 'editorial') {
+                // Kiểu tạp chí tối giản căn giữa
+                const grad = ctx.createLinearGradient(0, ch * 0.65, 0, ch);
+                grad.addColorStop(0, 'rgba(0,0,0,0)');
+                grad.addColorStop(1, 'rgba(0,0,0,0.85)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, ch * 0.65, cw, ch * 0.35);
+
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `700 ${Math.round(36 * scale)}px Inter, sans-serif`;
+                ctx.fillText(headline, cw / 2, ch - 110 * scale, cw - 80 * scale);
+
+                ctx.fillStyle = '#a1a1aa';
+                ctx.font = `400 ${Math.round(22 * scale)}px Inter, sans-serif`;
+                ctx.fillText(subtitle, cw / 2, ch - 68 * scale, cw - 80 * scale);
+
+            } else if (style === 'neon') {
+                // Kiểu badge TikTok/Reels nổi bật
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#06b6d4';
+                ctx.beginPath();
+                ctx.roundRect(cw * 0.15, boxY + 15 * scale, cw * 0.7, 54 * scale, 12 * scale);
+                ctx.fill();
+
+                ctx.fillStyle = '#09090b';
+                ctx.font = `800 ${Math.round(26 * scale)}px Inter, sans-serif`;
+                ctx.fillText(headline, cw / 2, boxY + 51 * scale, cw * 0.66);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = 'rgba(0,0,0,0.9)';
+                ctx.shadowBlur = 10;
+                ctx.font = `600 ${Math.round(22 * scale)}px Inter, sans-serif`;
+                ctx.fillText(subtitle, cw / 2, boxY + 105 * scale, cw * 0.85);
+            }
+
+            ctx.restore();
+        }
+
+        // =========================================================================
+        // 6. TIMELINE, MOTION & WEB AUDIO SYNTHESIZER (TONE.JS)
+        // =========================================================================
+        function setMotionPreset(type) {
+            state.motionType = type;
+            document.querySelectorAll('.motion-btn').forEach(btn => {
+                btn.classList.remove('border-indigo-500', 'bg-indigo-500/15');
+                btn.classList.add('border-studio-700', 'bg-studio-950');
+            });
+            const activeBtn = document.getElementById(`motion-${type}`);
+            if (activeBtn) {
+                activeBtn.classList.add('border-indigo-500', 'bg-indigo-500/15');
+                activeBtn.classList.remove('border-studio-700', 'bg-studio-950');
+            }
+            renderCanvasFrame();
+        }
+
+        function updateVideoDuration(val) {
+            state.duration = parseInt(val, 10);
+            document.getElementById('val-duration').innerText = `${state.duration} giây`;
+            if (state.currentTime > state.duration) state.currentTime = 0;
+            updateTimeDisplay();
+        }
+
+        function togglePlayPause() {
+            if (state.isPlaying) {
+                pausePlayback();
+            } else {
+                startPlayback();
+            }
+        }
+
+        function previewStudioVideo() {
+            state.currentTime = 0;
+            startPlayback();
+        }
+
+        async function startPlayback() {
+            if (state.isPlaying) return;
+            state.isPlaying = true;
+            lastFrameTimestamp = performance.now();
+
+            const playBtnIcon = document.getElementById('icon-play');
+            if (playBtnIcon) {
+                playBtnIcon.setAttribute('data-lucide', 'pause');
+                lucide.createIcons();
+            }
+
+            if (state.isVideoMedia && state.videoElement) {
+                state.videoElement.currentTime = state.currentTime % (state.videoElement.duration || 1);
+                state.videoElement.play().catch(() => {});
+            }
+
+            // Khởi động nhạc nền Synthesizer nếu được bật
+            if (state.audioEnabled && state.audioTheme !== 'none') {
+                await startStudioAudioSynth();
+            }
+
+            animationFrameId = requestAnimationFrame(playbackLoop);
+        }
+
+        function pausePlayback() {
+            state.isPlaying = false;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+            const playBtnIcon = document.getElementById('icon-play');
+            if (playBtnIcon) {
+                playBtnIcon.setAttribute('data-lucide', 'play');
+                lucide.createIcons();
+            }
+
+            if (state.isVideoMedia && state.videoElement) {
+                state.videoElement.pause();
+            }
+
+            stopStudioAudioSynth();
+        }
+
+        function playbackLoop(now) {
+            if (!state.isPlaying) return;
+            const dt = (now - lastFrameTimestamp) / 1000;
+            lastFrameTimestamp = now;
+
+            state.currentTime += dt;
+            if (state.currentTime >= state.duration) {
+                state.currentTime = 0;
+                if (state.isVideoMedia && state.videoElement) {
+                    state.videoElement.currentTime = 0;
+                }
+            }
+
+            updateTimeDisplay();
+            renderCanvasFrame();
+            animationFrameId = requestAnimationFrame(playbackLoop);
+        }
+
+        function seekTimeline(event) {
+            const bar = document.getElementById('timeline-bar');
+            const rect = bar.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            state.currentTime = ratio * state.duration;
+            if (state.isVideoMedia && state.videoElement) {
+                state.videoElement.currentTime = state.currentTime % (state.videoElement.duration || 1);
+            }
+            updateTimeDisplay();
+            renderCanvasFrame();
+        }
+
+        function updateTimeDisplay() {
+            const format = (sec) => {
+                const s = Math.floor(sec);
+                const ms = Math.floor((sec - s) * 10);
+                return `00:${s.toString().padStart(2, '0')}.${ms}`;
+            };
+            document.getElementById('time-current').innerText = format(state.currentTime);
+            document.getElementById('time-total').innerText = format(state.duration);
+
+            const pct = state.duration > 0 ? (state.currentTime / state.duration) * 100 : 0;
+            document.getElementById('timeline-playhead').style.left = `${pct}%`;
+        }
+
+        // Nhạc nền Studio Synthesizer bằng Tone.js (Không cần URL ngoài)
+        async function startStudioAudioSynth() {
+            try {
+                await Tone.start();
+                stopStudioAudioSynth();
+
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: state.audioTheme === 'cyber' ? 'sawtooth' : 'sine' },
+                    envelope: { attack: 0.2, decay: 0.3, sustain: 0.4, release: 1.2 }
+                }).toDestination();
+                synth.volume.value = -14;
+
+                const chords = state.audioTheme === 'cyber' 
+                    ? [['C3', 'G3', 'D#4'], ['G#2', 'D#3', 'C4'], ['A#2', 'F3', 'D4'], ['G2', 'D3', 'B3']]
+                    : [['F3', 'A3', 'C4', 'E4'], ['E3', 'G3', 'B3', 'D4'], ['D3', 'F3', 'A3', 'C4'], ['C3', 'E3', 'G3', 'B3']];
+
+                let step = 0;
+                toneLoop = new Tone.Loop(time => {
+                    const chord = chords[step % chords.length];
+                    synth.triggerAttackRelease(chord, "1n", time);
+                    step++;
+                }, "1n").start(0);
+
+                Tone.Transport.bpm.value = state.audioTheme === 'cyber' ? 115 : 85;
+                Tone.Transport.start();
+            } catch (e) {
+                // Bỏ qua nếu trình duyệt chặn audio context
+            }
+        }
+
+        function stopStudioAudioSynth() {
+            if (toneLoop) {
+                toneLoop.stop();
+                toneLoop.dispose();
+                toneLoop = null;
+            }
+            if (synth) {
+                synth.dispose();
+                synth = null;
+            }
+            Tone.Transport.stop();
+        }
+
+        function toggleAudioPreview() {
+            state.audioEnabled = !state.audioEnabled;
+            const icon = document.getElementById('icon-audio');
+            const text = document.getElementById('audio-status-text');
+            if (state.audioEnabled) {
+                icon.setAttribute('data-lucide', 'volume-2');
+                icon.classList.replace('text-zinc-500', 'text-emerald-400');
+                text.innerText = 'Nhạc Studio: Bật';
+                if (state.isPlaying) startStudioAudioSynth();
+            } else {
+                icon.setAttribute('data-lucide', 'volume-x');
+                icon.classList.replace('text-emerald-400', 'text-zinc-500');
+                text.innerText = 'Nhạc Studio: Tắt';
+                stopStudioAudioSynth();
+            }
+            lucide.createIcons();
+        }
+
+        function changeAudioTheme(val) {
+            state.audioTheme = val;
+            if (state.isPlaying && state.audioEnabled && val !== 'none') {
+                startStudioAudioSynth();
+            } else {
+                stopStudioAudioSynth();
+            }
+        }
+
+        // =========================================================================
+        // 7. XUẤT BẢN ẢNH PNG & VIDEO WEBM/MP4 (EXPORT ENGINE)
+        // =========================================================================
+        function exportImage() {
+            const canvas = document.getElementById('studio-canvas');
+            if (!canvas) return;
+
+            renderCanvasFrame();
+            const link = document.createElement('a');
+            link.download = `AI-Studio-Pro-${Date.now()}.png`;
+            link.href = canvas.toDataURL('image/png', 1.0);
+            link.click();
+            showToast('Đã tải xuống ảnh Studio chất lượng cao (PNG)!', 'success');
+        }
+
+        async function exportVideo() {
+            const canvas = document.getElementById('studio-canvas');
+            const btn = document.getElementById('btn-export-video');
+            if (!canvas) return;
+
+            pausePlayback();
+            state.currentTime = 0;
+
+            const originalBtnHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> <span>Đang render Video (${state.duration}s)...</span>`;
+            lucide.createIcons();
+
+            showToast(`Đang xuất Video Studio (${state.duration} giây)... Vui lòng giữ nguyên tab.`, 'info');
+
+            try {
+                const stream = canvas.captureStream(30); // 30 FPS mượt mà
+                const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') 
+                    ? 'video/webm;codecs=vp9' 
+                    : 'video/webm';
+
+                const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5000000 });
+                const chunks = [];
+
+                recorder.ondataavailable = e => {
+                    if (e.data.size > 0) chunks.push(e.data);
+                };
+
+                recorder.onstop = () => {
+                    const blob = new Blob(chunks, { type: 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `AI-Studio-Video-${Date.now()}.webm`;
+                    a.click();
+
+                    btn.disabled = false;
+                    btn.innerHTML = originalBtnHtml;
+                    lucide.createIcons();
+                    showToast('🎉 Xuất Video Studio thành công!', 'success');
+                };
+
+                recorder.start();
+
+                // Chạy vòng lặp render đúng thời lượng để ghi hình
+                const startTime = performance.now();
+                const totalMs = state.duration * 1000;
+
+                if (state.isVideoMedia && state.videoElement) {
+                    state.videoElement.currentTime = 0;
+                    state.videoElement.play().catch(() => {});
+                }
+
+                const recordStep = (now) => {
+                    const elapsed = now - startTime;
+                    if (elapsed >= totalMs) {
+                        recorder.stop();
+                        if (state.isVideoMedia && state.videoElement) state.videoElement.pause();
+                        state.currentTime = 0;
+                        updateTimeDisplay();
+                        renderCanvasFrame();
+                        return;
+                    }
+                    state.currentTime = elapsed / 1000;
+                    updateTimeDisplay();
+                    renderCanvasFrame();
+                    requestAnimationFrame(recordStep);
+                };
+
+                requestAnimationFrame(recordStep);
+
+            } catch (error) {
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+                lucide.createIcons();
+                showToast('Trình duyệt không hỗ trợ ghi video trực tiếp, hãy dùng nút Lưu Ảnh.', 'error');
+            }
+        }
+
+        // =========================================================================
+        // 8. ĐIỀU KHIỂN GIAO DIỆN PHỤ (TABS, MODALS, TOASTS)
+        // =========================================================================
+        function switchRightTab(tabName) {
+            ['photo', 'video', 'script'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.add('hidden');
+                const tabBtn = document.getElementById(`tab-${t}`);
+                tabBtn.classList.remove('bg-studio-800', 'text-white', 'shadow', 'font-semibold');
+                tabBtn.classList.add('text-zinc-400', 'font-medium');
+            });
+
+            document.getElementById(`panel-${tabName}`).classList.remove('hidden');
+            const activeTab = document.getElementById(`tab-${tabName}`);
+            activeTab.classList.add('bg-studio-800', 'text-white', 'shadow', 'font-semibold');
+            activeTab.classList.remove('text-zinc-400', 'font-medium');
+        }
+
+        function openMobileSyncModal() {
+            document.getElementById('mobile-sync-modal').classList.remove('hidden');
+        }
+
+        function closeMobileSyncModal() {
+            document.getElementById('mobile-sync-modal').classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+                error: 'bg-red-950/90 border-red-500/50 text-red-200',
+                info: 'bg-studio-900/95 border-indigo-500/50 text-zinc-100'
+            };
+
+            toast.className = `px-4 py-2.5 rounded-xl border shadow-xl backdrop-blur-md text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${message}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
